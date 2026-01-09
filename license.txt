@@ -1,0 +1,7 @@
+Copyright (c) 2025 Falah Studio. All rights reserved.
+
+This plugin is licensed for commercial use only.
+You may not reproduce, distribute, sublicense, or sell copies of this plugin
+without prior written permission from Falah Studio.
+
+Each license is granted only to the purchaser and cannot be shared or redistributed.
