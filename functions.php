@@ -10,11 +10,29 @@ if ( ! function_exists( 'fshp_meta_key_hide_payment' ) ) {
 	}
 }
 
+if ( ! function_exists( 'fshp_hide_payment_product' ) ) {
+
+	function fshp_hide_payment_product( int $product_id ): FS_Hide_Payment_Product {
+
+		require_once FSHP_PLUGIN_DIR . 'inc/services/class-fs-hide-payment-product.php';
+		
+		return new FS_Hide_Payment_Product( (int) $product_id );
+	}
+}
+
 if ( ! function_exists( 'fshp_meta_key_settings' ) ) {
 
 	function fshp_meta_key_settings(): string {
 
-		return 'fshp_settings';
+		return '_fshp_settings';
+	}
+}
+
+if ( ! function_exists( 'fshp_payment_icons' ) ) {
+
+	function fshp_payment_icons(): string {
+
+		return '_fshp_payment_icons';
 	}
 }
 
@@ -51,6 +69,30 @@ if ( ! function_exists( 'fshp_update_settings' ) ) {
 		if ( $updated === $settings ) return true;
 
 		return update_option( fshp_meta_key_settings(), $updated );
+	}
+}
+
+if ( ! function_exists( 'fshp_update_payment_icons' ) ) {
+	
+	function fshp_update_payment_icons( string $payment_id, int $image_id ): bool {
+
+		$datas 	= get_option( fshp_payment_icons(), [] );
+		
+		if ( ! empty( $image_id ) ) {
+			
+			$file	= get_attached_file( $image_id );
+
+			if ( ! $file || ! file_exists( $file ) ) return false;
+
+			if ( ! wp_get_attachment_image_src( $image_id, 'thumbnail' ) ) return false;
+		} else {
+
+			$image_id = 0;
+		}
+
+		$datas[ $payment_id ] = $image_id;
+
+		return update_option( fshp_payment_icons(), $datas );
 	}
 }
 
@@ -109,9 +151,13 @@ if ( ! function_exists( 'fshp_content_modal_update_image' ) ) {
 
 			<div class="fsc-d-flex fsc-flex-col fsc-gap-7">
 				<?php
-					fsc_template( 'image', [
-						'id'    => 'update_image',
-						'label' => 'Update Image',
+					fsc_template( 'upload', [
+						'id'          => 'fshp-logo-payment',
+						'name'        => 'fshp_logo_payment',
+						'label'       => 'Logo Payment',
+						'accent_text' => 'Upload Logo Payment',
+						'value'       => '',
+						'helper_text' => 'Only image files are allowed (jpg, jpeg, png, webp).',
 					] );
 				?>
 			</div>

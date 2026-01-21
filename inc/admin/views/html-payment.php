@@ -12,7 +12,7 @@ defined( 'ABSPATH' ) || exit;
     <?php
         fsc_template( 'table', [
             'id'      => 'paymentTable',
-            'columns' => [ 'Image', 'Title', 'Description', 'Status', 'Action' ],
+            'columns' => [ 'Image', 'Title', 'Description', 'Total Product', 'Status', 'Action' ],
             'search'  => true,
             'filter'  => true,
         ] );

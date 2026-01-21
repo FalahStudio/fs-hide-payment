@@ -26,13 +26,13 @@ if ( ! class_exists( 'FS_Hide_Payment_Admin_Ajax' ) ) {
             // Get Payment
             add_action( 'wp_ajax_fshp_get_payment_methods', [ $this, 'fshp_get_payment_methods_callback' ] );
             
-            // Get Hide Product by Payment ID
+            // Get Product by Payment ID
             add_action( 'wp_ajax_fshp_get_hide_products', [ $this, 'fshp_get_hide_products_callback' ] );
 
             // Add Products to Payment
             add_action( 'wp_ajax_fshp_add_hide_product', [ $this, 'fshp_add_hide_product_callback' ] );
 
-            // Deleted Hide Product From Payment
+            // Deleted Product From Payment
             add_action( 'wp_ajax_fshp_deleted_products_from_payment', [ $this, 'fshp_deleted_products_from_payment_callback' ] );
             
             // Get Products
@@ -41,9 +41,11 @@ if ( ! class_exists( 'FS_Hide_Payment_Admin_Ajax' ) ) {
             // Get Category
             add_action( 'wp_ajax_fshp_get_category', [ $this, 'fshp_get_category_callback' ] );
             
-            // Get Category
+            // Save Settings
             add_action( 'wp_ajax_fshp_save_settings', [ $this, 'fshp_save_settings_callback' ] );
 
+            // Update Image Payment
+            add_action( 'wp_ajax_fshp_update_payment_icon', [ $this, 'fshp_update_payment_icon_callback' ] );
         }
 
         public function fshp_get_payment_methods_callback(): void {
@@ -57,14 +59,41 @@ if ( ! class_exists( 'FS_Hide_Payment_Admin_Ajax' ) ) {
             
             $available_gateways = WC()->payment_gateways->payment_gateways();
             $payment_methods    = [];
+            $payment_icons      = get_option( fshp_payment_icons(), [] );
 
             foreach ( $available_gateways as $gateway_id => $gateway ) {
 
-                $icon_html  = $gateway->get_icon();
-                preg_match_all( '/<img[^>]+src="([^"]+)"/i', $icon_html, $matches );
+                $icon_data  = isset( $payment_icons[ $gateway_id ] ) ? $payment_icons[ $gateway_id ] : 0;
+                $icon       = [
+                    'id' => 0,
+                    'url' => fsc_image(),
+                ];
 
-                $icon_urls  = $matches[ 1 ];
-                $icon       = ! empty( $icon_urls ) ? $icon_urls[ 0 ] : fsc_image();
+                if ( ! empty( $icon_data ) ) {
+
+                    $icon = [
+                        'id'    => $icon_data,
+                        'url'   => wp_get_attachment_url( $icon_data ),
+                    ];
+                } else {
+
+                    $icon_html  = $gateway->get_icon();
+                    preg_match_all( '/<img[^>]+src="([^"]+)"/i', $icon_html, $matches );
+
+                    $icon_urls  = $matches[ 1 ];
+                    $icon[ 'url' ]   = ! empty( $icon_urls ) ? $icon_urls[ 0 ] : fsc_image();
+                }
+
+                $count_args = [
+                    'status'     => 'publish',
+                    'limit'      => -1,
+                    'return'     => 'ids',
+                    'meta_key'   => fshp_meta_key_hide_payment( $gateway_id ),
+                    'meta_value' => '1',
+                ];
+
+                $product_ids   = wc_get_products( $count_args );
+                $total_product = count( $product_ids );
 
                 $payment_methods[] = [
                     'id'        => $gateway_id,
@@ -72,6 +101,7 @@ if ( ! class_exists( 'FS_Hide_Payment_Admin_Ajax' ) ) {
                     'title'     => $gateway->get_title(),
                     'desc'      => strip_tags( $gateway->get_description() ),
                     'icon'      => $icon,
+                    'product'   => $total_product,
                     'redirect'  => admin_url( 'admin.php?page=fs-core&path=fs-hide-payment&payment-id=' . $gateway_id )
                 ];
             }
@@ -203,11 +233,13 @@ if ( ! class_exists( 'FS_Hide_Payment_Admin_Ajax' ) ) {
             $datas      = $_POST[ 'datas' ] ?? []; // Ids from product or categories, e.g. [ 1, 2, 3 ] 
             $response   = $this->response;
 
-            $this->validation->validate( [
+            $validation = $this->validation->validate( [
                 'payment_id'    => $payment_id,
                 'type'          => $type,
                 'datas'         => $datas,
             ] );
+
+            if ( $validation[ 'status' ] !== 200 ) $response->send_error_auto( $validation[ 'code' ], $validation[ 'message' ] );
 
             $payment    = WC()->payment_gateways->payment_gateways();
 
@@ -294,10 +326,12 @@ if ( ! class_exists( 'FS_Hide_Payment_Admin_Ajax' ) ) {
             $product_id = $_POST[ 'product_id' ] ?? null;
             $response   = $this->response;
 
-            $this->validation->validate( [
+            $validation = $this->validation->validate( [
                 'payment_id' => $payment_id,
                 'product_id' => $product_id,
             ] );
+
+            if ( $validation[ 'status' ] !== 200 ) $response->send_error_auto( $validation[ 'code' ], $validation[ 'message' ] );
 
             $payment    = WC()->payment_gateways->payment_gateways();
 
@@ -399,9 +433,11 @@ if ( ! class_exists( 'FS_Hide_Payment_Admin_Ajax' ) ) {
             $payment_rule   = isset( $_POST[ 'payment_rule' ] ) ? sanitize_text_field( $_POST[ 'payment_rule' ] ) : 'qty_priority';
             $response       = $this->response;
 
-            $this->validation->validate( [
+            $validation = $this->validation->validate( [
                 'payment_rule' => $payment_rule,
             ] );
+
+            if ( $validation[ 'status' ] !== 200 ) $response->send_error_auto( $validation[ 'code' ], $validation[ 'message' ] );
 
             $settings = [
                 'enable_hide_payments' => $hide_payments,
@@ -417,6 +453,51 @@ if ( ! class_exists( 'FS_Hide_Payment_Admin_Ajax' ) ) {
             }
 
             $response->ajax_success( $settings, 'Settings updated successfully!' );
+        }
+
+        public function fshp_update_payment_icon_callback(): void {
+            
+            check_ajax_referer( 'fs_ajax_nonce', 'security' );
+
+            $payment_id = isset( $_POST[ 'payment_id' ] ) ? $_POST[ 'payment_id' ] : '';
+            $image_id   = isset( $_POST[ 'image_id' ] ) ? (int) $_POST[ 'image_id' ] : 0;
+            $response   = $this->response;
+
+            $validation = $this->validation->validate( [
+                'payment_id' => $payment_id,
+            ] );
+
+            if ( $validation[ 'status' ] !== 200 ) $response->send_error_auto( $validation[ 'code' ], $validation[ 'message' ] );
+
+            $payment_icons = get_option( fshp_payment_icons(), [] );
+            $payment_icon  = (int) $payment_icons[ $payment_id ];
+
+            if ( $payment_icon == (int) $image_id ) {
+                
+                $response->ajax_success( $payment_icon, 'Image updated successfully!' );
+            } else {
+
+                if ( ! empty( $image_id ) ) {
+
+                    $file = get_attached_file( $image_id );
+
+                    if ( ! $file || ! file_exists( $file ) ) $response->ajax_error( FS_Hide_Payment_Response::NOT_FOUND, 'Image not found', 404 );
+
+                    if ( ! wp_get_attachment_image_src( $image_id, 'thumbnail' ) ) $response->ajax_error( FS_Hide_Payment_Response::INVALID_PARAMETER, 'Invalid image data', 400 );
+                } else {
+
+                    $image_id = 0;
+                }
+
+                $updated = fshp_update_payment_icons( $payment_id, $image_id );
+
+                if ( ! $updated ) {
+                
+                    $response->ajax_error( FS_Hide_Payment_Response::SERVER_ERROR, 'Failed to update image!', 500 );
+                }
+
+                $response->ajax_success( $updated, 'Image updated successfully!' );
+            }
         }
     }
 

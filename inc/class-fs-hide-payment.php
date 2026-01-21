@@ -23,6 +23,12 @@ if ( ! class_exists( 'FS_Hide_Payment' ) ) {
 
             // Admin
             require_once FSHP_PLUGIN_DIR . 'inc/class-fs-hide-payment-admin.php';
+            
+            // Detail Product
+            require_once FSHP_PLUGIN_DIR . 'inc/class-fs-hide-payment-detail-product.php';
+            
+            // Checkout
+            require_once FSHP_PLUGIN_DIR . 'inc/class-fs-hide-payment-checkout.php';
 
         }
 

@@ -1,0 +1,64 @@
+.fshp-payment-available {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 0;
+}
+
+.fshp-payment-title {
+  font-size: 14px;
+  font-weight: 500;
+  color: #333;
+}
+
+.fshp-payment-icons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.fshp-payment-icon {
+  width: 44px;
+  height: 44px;
+  overflow: visible;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fshp-payment-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+
+.fshp-payment-icon {
+  position: relative;
+  cursor: pointer;
+}
+
+.fshp-tooltip {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  margin-bottom: 6px;
+  padding: 4px 8px;
+  font-size: 12px;
+  white-space: nowrap;
+  background: #111;
+  color: #fff;
+  border-radius: 4px;
+  opacity: 0;
+  animation: fshpFadeIn 0.15s ease forwards;
+  text-transform: capitalize;
+}
+
+@keyframes fshpFadeIn {
+  to {
+    opacity: 1;
+  }
+}

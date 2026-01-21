@@ -195,13 +195,17 @@ jQuery(document).ready(function($) {
                     $(renderTable).DataTable().ajax.reload();
                     $('#add_product').val(null).trigger('change');
 
+                    btn.html(btn.data("text")).removeAttr("disabled");
+
                     if (closeButton.length) {
                         closeButton.removeAttr('disabled').click();
                     }
 
                     window.showToast(response.data.message || 'Product added successfully.', { status: 'success' });
                 } else {
-                    alert(response.data.message || 'An error occurred while adding the product/category.');
+                    window.showToast(response.data.message || 'An error occurred while adding the product/category.', { status: 'error' });
+
+                    btn.html(btn.data("text")).removeAttr("disabled");
 
                     if (closeButton.length) {
                         closeButton.removeAttr('disabled');
@@ -215,7 +219,7 @@ jQuery(document).ready(function($) {
                     responseText: xhr.responseText
                 });
 
-                alert('An error occurred while adding the product/category.');
+                window.showToast('An error occurred while adding the product/category.', { status: 'error' });
 
                 btn.html(btn.data('text')).removeAttr('disabled');
 
@@ -227,15 +231,163 @@ jQuery(document).ready(function($) {
     });
 
     $(document).on('click', '#fshp-delete', function () {
-        const productId = $(this).data('id');
-
         window.showAlert({
             title: 'Warning!',
             text: `Are you sure you want to remove this product from <b class="fsc-capitalize">${paymentName}</b> payment method?`,
             confirmButtonText: 'Delete',
             type: 'warning',
             showCancelButton: true,
-            reverseButtons: true
+            reverseButtons: true,
+            preConfirm: () => {
+                window.showAlert({
+                    title: 'Please wait',
+                    text: `We are removing this product from <b class="fsc-capitalize">${paymentName}</b> payment method`,
+                    type: 'loading',
+                    allowOutsideClick: false,
+                    allowEscapeKey: false,
+                    showConfirmButton: false,
+                    didOpen: () => {
+                        Swal.showLoading();
+                    }
+                });
+                
+                return new Promise((resolve) => {
+                    const productId = $(this).data("id");
+
+                    const ajaxData = {
+                        action: 'fshp_deleted_products_from_payment',
+                        security: fshp_ajaxurl.security,
+                        payment_id: paymentId,
+                        product_id: productId
+                    };
+
+                    $.ajax({
+                        url: fshp_ajaxurl.url,
+                        type: 'POST',
+                        dataType: 'json',
+                        data: ajaxData,
+                        success: function (response) {
+                            if (response.success) {
+                                $(renderTable).DataTable().ajax.reload();
+                                window.showToast(response.data.message || 'The product has been successfully deleted', { status: 'success' });
+                                window.showAlert({
+                                    title: 'Success',
+                                    text: response.data.message || 'The product has been successfully deleted',
+                                    type: 'success',
+                                    showConfirmButton: false,
+                                    timer: 3000,
+                                    timerProgressBar: true,
+                                });
+                                setTimeout(() => Swal.close(), 3000);
+                                resolve();
+                            } else {
+                                window.showToast(response.data.message || 'An error occurred while saving settings.', { status: 'error' });
+                                reject();
+                            }
+                        },
+                        error: function( xhr, status, error ) {
+                            console.error('AJAX Error:', {
+                                status: status,
+                                error: error,
+                                responseText: xhr.responseText
+                            });
+
+                            window.showToast('An error occurred while saving settings.', { status: 'error' });
+                            reject();
+                        }
+                    });
+                });
+            }
+        });
+    });
+
+    let paymentDecodeData = [];
+
+    $(document).on('click', '#fshp-update-image', function () {
+        const paymentData = $(this).data('payment');
+        const decodedData = JSON.parse(atob(paymentData));
+
+        const wrapper = $("#updateImage");
+
+        paymentDecodeData = decodedData;        
+
+        window.setUploadPreview(wrapper, { id: decodedData.icon.id, url: decodedData.icon.url });
+    });
+
+    $(document).on('click', '#fshp-btn-update-image', function () {
+        const imageId = $("#updateImage").find("#fshp-logo-payment").val();
+        const closeButton = $(this).closest('.fsc-modal').find('.fsc-btn-close-modal');
+        const btn = $(this);
+        
+        if (!btn.data('text')) {
+            btn.data('text', btn.text().trim());
+        }
+
+        btn.html('<span class="fsc-btn-title fsc-spinner-loader"></span>').attr("disabled", "disabled");
+
+        if (closeButton.length) {
+            closeButton.attr('disabled', 'disabled');
+        }
+
+        if ( !paymentDecodeData || Object.keys(paymentDecodeData).length === 0 ) {
+            alert('An error occurred, please try again later');
+
+            btn.html(btn.data('text')).removeAttr('disabled');
+            if (closeButton.length) {
+                closeButton.removeAttr('disabled');
+            }
+            return;
+        }
+
+        const ajaxData = {
+            action: 'fshp_update_payment_icon',
+            security: fshp_ajaxurl.security,
+            image_id: parseInt(imageId),
+            payment_id: paymentDecodeData.id
+        };        
+
+        $.ajax({
+            url: fshp_ajaxurl.url,
+            type: 'POST',
+            dataType: 'json',
+            data: ajaxData,
+            success: function (response) {
+                if (response.success) {
+                    $(renderTable).DataTable().ajax.reload();
+
+                    window.showToast(response.data.message || 'Payment icon updated successfully.', { status: 'success' });
+
+                    btn.html(btn.data("text")).removeAttr("disabled");
+
+                    if (closeButton.length) {
+                        closeButton.removeAttr('disabled').click();
+                    }
+                } else {
+
+                    window.showToast(response.data.message || 'An error occurred while updating the payment icon.', { status: 'error' });
+
+                    btn.html(btn.data("text")).removeAttr("disabled");
+
+                    if (closeButton.length) {
+                        closeButton.removeAttr('disabled');
+                    }
+                }
+            },
+            error: function( xhr, status, error ) {
+                console.error('AJAX Error:', {
+                    status: status,
+                    error: error,
+                    responseText: xhr.responseText
+                });
+
+                window.showToast('An error occurred while updating the payment icon.', { status: 'error' });
+
+                btn.html(btn.data("text")).removeAttr("disabled");
+
+                if (closeButton.length) {
+                    closeButton.removeAttr('disabled');
+                }
+            }
         });
     });
 });

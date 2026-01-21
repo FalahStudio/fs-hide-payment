@@ -46,7 +46,7 @@ if ( ! class_exists( 'FS_Hide_Payment_Admin' ) ) {
             }
 
             // CSS
-            wp_enqueue_style( 'fshp-admin-style', FSHP_PLUGIN_URL . 'assets/css/admin.css', [], FSHP_PLUGIN_VERSION );
+            wp_enqueue_style( 'fshp-admin-style', FSHP_PLUGIN_URL . 'assets/css/admin/admin.css', [], FSHP_PLUGIN_VERSION );
 
             // JS
             if ( fsc_views_page( 'fs-hide-payment', 'tab' ) ) {
@@ -57,6 +57,7 @@ if ( ! class_exists( 'FS_Hide_Payment_Admin' ) ) {
                     'security' => wp_create_nonce( 'fs_ajax_nonce' ),
                 ] );
             } else {
+                wp_enqueue_media();
                 wp_enqueue_script( 'fshp-admin-script', FSHP_PLUGIN_URL . 'assets/js/admin/admin.js', [ 'jquery' ], FSHP_PLUGIN_VERSION, true );
 
                 wp_localize_script( 'fshp-admin-script', 'fshp_ajaxurl', [
